@@ -1,3 +1,71 @@
+// ---------- Firebase setup ----------
+// Attribution: Firebase setup and email/password login adapted from Firebase docs
+// https://firebase.google.com/docs/web/alt-setup
+// https://firebase.google.com/docs/auth/web/password-auth
+
+// Load the Firebase pieces we need from Google's servers
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+// Tells the app which Firebase project to connect to (not a secret)
+const firebaseConfig = {
+  apiKey: "AIzaSyD9kkXI-1kMXkkyEyFbBWuvNVM7LZ6gaaU",
+  authDomain: "tire-app-206e8.firebaseapp.com",
+  projectId: "tire-app-206e8",
+  storageBucket: "tire-app-206e8.firebasestorage.app",
+  messagingSenderId: "159030230801",
+  appId: "1:159030230801:web:3c2b5b3b13119e6b4796b0",
+};
+
+// Connect this app to your Firebase project, and turn on login
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+// ---------- Login / logout ----------
+const loginSection = document.getElementById("login-section");
+const appSection = document.getElementById("app-section");
+const loginForm = document.getElementById("login-form");
+const loginEmail = document.getElementById("login-email");
+const loginPassword = document.getElementById("login-password");
+const loginError = document.getElementById("login-error");
+const logoutButton = document.getElementById("logout-button");
+
+// When the login form is submitted, ask Firebase to check the email and password
+loginForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  loginError.textContent = "";
+
+  signInWithEmailAndPassword(auth, loginEmail.value, loginPassword.value)
+    .then(function () {
+      loginForm.reset(); // success: clear the boxes
+    })
+    .catch(function () {
+      loginError.textContent = "Wrong email or password. Try again.";
+    });
+});
+
+// Log out button
+logoutButton.addEventListener("click", function () {
+  signOut(auth);
+});
+
+// Firebase calls this whenever someone logs in or out,
+// and also when the page loads (so you stay logged in after a refresh)
+onAuthStateChanged(auth, function (user) {
+  if (user) {
+    loginSection.hidden = true;  // logged in: hide login, show the app
+    appSection.hidden = false;
+  } else {
+    loginSection.hidden = false; // logged out: show login, hide the app
+    appSection.hidden = true;
+  }
+});
+
 const tireForm = document.getElementById("tire-form");
 const tireBrand = document.getElementById("tire-brand");
 const tireSize = document.getElementById("tire-size");
