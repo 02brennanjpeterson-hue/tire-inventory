@@ -1,0 +1,5 @@
+# Firebase's notes about the last deploy (made by "firebase deploy")
+.firebase/
+
+# Claude Code's personal settings for this computer
+.claude/settings.local.json
