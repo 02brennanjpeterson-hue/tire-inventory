@@ -1,7 +1,9 @@
 // ---------- Firebase setup ----------
-// Attribution: Firebase setup and email/password login adapted from Firebase docs
+// Attribution: Firebase setup, email/password login, and Firestore database code adapted from Firebase docs
 // https://firebase.google.com/docs/web/alt-setup
 // https://firebase.google.com/docs/auth/web/password-auth
+// https://firebase.google.com/docs/firestore/quickstart
+// https://firebase.google.com/docs/firestore/query-data/listen
 
 // Load the Firebase pieces we need from Google's servers
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -11,6 +13,15 @@ import {
   signOut,
   onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // Tells the app which Firebase project to connect to (not a secret)
 const firebaseConfig = {
@@ -22,9 +33,14 @@ const firebaseConfig = {
   appId: "1:159030230801:web:3c2b5b3b13119e6b4796b0",
 };
 
-// Connect this app to your Firebase project, and turn on login
+// Connect this app to your Firebase project, and turn on login + the database
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
+
+// All tires live in one shared "tires" collection (like a folder) in the database.
+// Every computer that logs in reads and writes this same collection.
+const tiresCollection = collection(db, "tires");
 
 // ---------- Login / logout ----------
 const loginSection = document.getElementById("login-section");
@@ -54,18 +70,32 @@ logoutButton.addEventListener("click", function () {
   signOut(auth);
 });
 
+// Holds the function that stops listening to the database (used on logout)
+let stopListening = null;
+
 // Firebase calls this whenever someone logs in or out,
 // and also when the page loads (so you stay logged in after a refresh)
 onAuthStateChanged(auth, function (user) {
   if (user) {
     loginSection.hidden = true;  // logged in: hide login, show the app
     appSection.hidden = false;
+    uploadOldLocalTires();
+    startListening();
   } else {
     loginSection.hidden = false; // logged out: show login, hide the app
     appSection.hidden = true;
+
+    // Stop listening and clear the list so nothing shows while logged out
+    if (stopListening) {
+      stopListening();
+      stopListening = null;
+    }
+    tires = [];
+    displayTires(tires);
   }
 });
 
+// ---------- Tire inventory ----------
 const tireForm = document.getElementById("tire-form");
 const tireBrand = document.getElementById("tire-brand");
 const tireSize = document.getElementById("tire-size");
@@ -77,7 +107,49 @@ const searchInput = document.getElementById("tire-search");
 const tireFilter = document.getElementById("tire-finder");
 const searchButton = document.getElementById("search-button");
 
-let tires = JSON.parse(localStorage.getItem("tires")) || [];
+// A local copy of what's in the database. The database is the "real" list;
+// this array just mirrors it so search and filter stay fast.
+let tires = [];
+
+// Ask the database to tell us about the tires now, and again every time
+// anything changes (from this computer or any other one).
+function startListening() {
+  stopListening = onSnapshot(
+    tiresCollection,
+    function (snapshot) {
+      tires = snapshot.docs.map(function (tireDoc) {
+        // Keep the document's id so we know which one to edit or delete later
+        return { id: tireDoc.id, ...tireDoc.data() };
+      });
+      showFilteredTires();
+    },
+    function (error) {
+      console.error("Could not load tires:", error);
+      alert("Could not load the inventory. Check your internet connection.");
+    }
+  );
+}
+
+// One-time move: if this computer still has tires saved the old way
+// (localStorage), copy them into the shared database, then remove the old copy.
+function uploadOldLocalTires() {
+  const oldTires = JSON.parse(localStorage.getItem("tires")) || [];
+  if (oldTires.length === 0) {
+    return;
+  }
+
+  const uploads = oldTires.map(function (tire) {
+    return addDoc(tiresCollection, tire);
+  });
+
+  Promise.all(uploads)
+    .then(function () {
+      localStorage.removeItem("tires"); // only remove once every tire is safely uploaded
+    })
+    .catch(function (error) {
+      console.error("Could not move old tires to the database:", error);
+    });
+}
 
 tireForm.addEventListener("submit", function (event) {
   event.preventDefault();
@@ -90,17 +162,22 @@ tireForm.addEventListener("submit", function (event) {
     season: tireSeason.value,
   };
 
-  tires.push(tire);
-  tireForm.reset();
-  displayTires(tires);
-
-  localStorage.setItem("tires", JSON.stringify(tires));
+  // Save to the database. onSnapshot will redraw the list for us,
+  // on this computer and every other one that's logged in.
+  addDoc(tiresCollection, tire)
+    .then(function () {
+      tireForm.reset();
+    })
+    .catch(function (error) {
+      console.error("Could not add tire:", error);
+      alert("Could not save the tire. Try again.");
+    });
 });
 
 function displayTires(list) {
   tireList.innerHTML = "";
 
-  list.forEach(function (tire, index) {
+  list.forEach(function (tire) {
     const tireItem = document.createElement("div");
     tireItem.classList.add("tire-card");
     if (tire.quantity <= 2) {
@@ -119,6 +196,7 @@ function displayTires(list) {
     editButton.textContent = "Edit";
     editButton.classList.add("edit-button");
     editButton.addEventListener("click", function () {
+      // 1. The number box
       const quantityInput = document.createElement("input");
       quantityInput.type = "number";
       quantityInput.min = "0";
@@ -129,15 +207,18 @@ function displayTires(list) {
       applyButton.textContent = "Apply";
       applyButton.classList.add("apply-button");
 
-      // 3. When Apply is clicked: check the number, update, redraw, save
+      // 3. When Apply is clicked: check the number, then update it in the database
       applyButton.addEventListener("click", function () {
         const newQuantity = parseInt(quantityInput.value);
 
         // Only update if it's a real number, 0 or more
         if (!isNaN(newQuantity) && newQuantity >= 0) {
-          tire.quantity = newQuantity;
-          displayTires(tires);
-          localStorage.setItem("tires", JSON.stringify(tires));
+          updateDoc(doc(db, "tires", tire.id), { quantity: newQuantity }).catch(
+            function (error) {
+              console.error("Could not update quantity:", error);
+              alert("Could not update the quantity. Try again.");
+            }
+          );
         }
       });
 
@@ -145,7 +226,7 @@ function displayTires(list) {
       tireItem.appendChild(quantityInput);
       tireItem.appendChild(applyButton);
 
-      // Hide Edit while editing so it can't be clicked twice
+      // Hide Edit and Delete while editing so they can't be clicked
       editButton.style.display = "none";
       deleteButton.style.display = "none";
     });
@@ -154,10 +235,12 @@ function displayTires(list) {
     deleteButton.textContent = "Delete";
     deleteButton.classList.add("delete-button");
 
+    // Each tire has its own id in the database, so we always delete the right one
     deleteButton.addEventListener("click", function () {
-      tires.splice(tires.indexOf(tire), 1);
-      displayTires(tires);
-      localStorage.setItem("tires", JSON.stringify(tires));
+      deleteDoc(doc(db, "tires", tire.id)).catch(function (error) {
+        console.error("Could not delete tire:", error);
+        alert("Could not delete the tire. Try again.");
+      });
     });
 
     tireItem.appendChild(editButton);
@@ -166,22 +249,25 @@ function displayTires(list) {
   });
 }
 
-searchInput.addEventListener("input", function () {
+// Show only the tires that match the search box and the type dropdown.
+// Used when typing, when changing the dropdown, and whenever the database updates
+// (so a change from another computer doesn't wipe out your search).
+function showFilteredTires() {
+  const searchText = searchInput.value.toLowerCase();
+
   const results = tires.filter(function (tire) {
     const seasonMatches =
       tireFilter.value === "all" || tire.season === tireFilter.value;
 
-    const brandMatches = tire.brand
-      .toLowerCase()
-      .includes(searchInput.value.toLowerCase());
-    const sizeMatches = tire.size
-      .toLowerCase()
-      .includes(searchInput.value.toLowerCase());
+    const brandMatches = tire.brand.toLowerCase().includes(searchText);
+    const sizeMatches = tire.size.toLowerCase().includes(searchText);
 
     return seasonMatches && (brandMatches || sizeMatches);
   });
 
   displayTires(results);
-});
+}
 
-displayTires(tires);
+searchInput.addEventListener("input", showFilteredTires);
+tireFilter.addEventListener("change", showFilteredTires);
+searchButton.addEventListener("click", showFilteredTires);
