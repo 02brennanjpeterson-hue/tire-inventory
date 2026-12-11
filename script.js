@@ -38,9 +38,12 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// All tires live in one shared "tires" collection (like a folder) in the database.
-// Every computer that logs in reads and writes this same collection.
-const tiresCollection = collection(db, "tires");
+// Each account gets its own "tires" collection (like a folder) in the database:
+//   users / <account id> / tires
+// Every computer logged into the SAME account shares that list,
+// but a different account (like a personal one) has its own separate list.
+// This gets filled in when someone logs in.
+let tiresCollection = null;
 
 // ---------- Login / logout ----------
 const loginSection = document.getElementById("login-section");
@@ -79,6 +82,7 @@ onAuthStateChanged(auth, function (user) {
   if (user) {
     loginSection.hidden = true;  // logged in: hide login, show the app
     appSection.hidden = false;
+    tiresCollection = collection(db, "users", user.uid, "tires"); // this account's own list
     uploadOldLocalTires();
     startListening();
   } else {
@@ -90,6 +94,7 @@ onAuthStateChanged(auth, function (user) {
       stopListening();
       stopListening = null;
     }
+    tiresCollection = null;
     tires = [];
     displayTires(tires);
   }
@@ -213,7 +218,7 @@ function displayTires(list) {
 
         // Only update if it's a real number, 0 or more
         if (!isNaN(newQuantity) && newQuantity >= 0) {
-          updateDoc(doc(db, "tires", tire.id), { quantity: newQuantity }).catch(
+          updateDoc(doc(tiresCollection, tire.id), { quantity: newQuantity }).catch(
             function (error) {
               console.error("Could not update quantity:", error);
               alert("Could not update the quantity. Try again.");
@@ -237,7 +242,7 @@ function displayTires(list) {
 
     // Each tire has its own id in the database, so we always delete the right one
     deleteButton.addEventListener("click", function () {
-      deleteDoc(doc(db, "tires", tire.id)).catch(function (error) {
+      deleteDoc(doc(tiresCollection, tire.id)).catch(function (error) {
         console.error("Could not delete tire:", error);
         alert("Could not delete the tire. Try again.");
       });
