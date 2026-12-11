@@ -157,11 +157,23 @@ button:hover {
   text-align: center;
 }
 
+/* Card layout: brand on top, details underneath */
 #tire-list .tire-info {
-  font-size: 15px;
-  font-weight: bold;
-  color: #1F2937;  
+  display: flex;
+  flex-direction: column;     /* stack the brand above the details */
+  gap: 4px;
   font-family: Arial, sans-serif;
+}
+
+#tire-list .tire-brand {
+  font-size: 18px;
+  font-weight: bold;
+  color: #1F2937;
+}
+
+#tire-list .tire-details {
+  font-size: 14px;
+  color: #6B7280;             /* muted gray so the brand stands out */
 }
 
 #tire-list .low-stock {
@@ -177,6 +189,114 @@ button:hover {
   border-radius: 12px;
   font-size: 15px;
   font-weight: bold;
+}
+
+
+/* ------------------------------------------------------------
+   LOGIN PAGE
+   ------------------------------------------------------------ */
+
+/* Fill the screen and put the login card in the middle.
+   (100vh = the full height of the browser window; minus 80px
+   for the page's 40px margin on top and bottom.) */
+#login-section {
+  min-height: calc(100vh - 80px);
+  display: flex;
+  justify-content: center;    /* center left-to-right */
+  align-items: center;        /* center top-to-bottom */
+}
+
+/* display: flex above would beat the "hidden" attribute,
+   so this makes sure hidden really means hidden */
+#login-section[hidden] {
+  display: none;
+}
+
+/* The white login card */
+#login-form {
+  width: 100%;
+  max-width: 380px;           /* narrow card, like most login pages */
+  background-color: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 32px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08); /* soft shadow so it "floats" */
+
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-logo {
+  font-size: 40px;
+  text-align: center;
+}
+
+.login-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  text-align: center;
+}
+
+.login-subtitle {
+  margin: 0 0 12px;
+  color: #6B7280;
+  text-align: center;
+}
+
+/* Full-width Log in button */
+#login-button {
+  width: 100%;
+  margin-top: 8px;
+  font-weight: bold;
+}
+
+/* Faded button while "Logging in..." */
+#login-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Red error message; takes no space until there's an error */
+#login-error {
+  margin: 0;
+  color: #DC2626;
+  font-size: 14px;
+}
+#login-error:empty {
+  display: none;
+}
+
+
+/* ------------------------------------------------------------
+   TOOLBAR (Export, Import, Log out)
+   ------------------------------------------------------------ */
+#toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Export and Import: white buttons with a blue border, so they look
+   less important than Add Tire */
+#export-button,
+#import-button {
+  background-color: #FFFFFF;
+  color: #2563EB;
+  border: 1px solid #2563EB;
+}
+#export-button:hover,
+#import-button:hover {
+  background-color: #EFF6FF;
+}
+
+/* Log out: gray, pushed to the right side */
+#logout-button {
+  margin-left: auto;
+  background-color: #6B7280;
+}
+#logout-button:hover {
+  background-color: #4B5563;
 }
 
 

@@ -52,6 +52,7 @@ const loginForm = document.getElementById("login-form");
 const loginEmail = document.getElementById("login-email");
 const loginPassword = document.getElementById("login-password");
 const loginError = document.getElementById("login-error");
+const loginButton = document.getElementById("login-button");
 const logoutButton = document.getElementById("logout-button");
 
 // When the login form is submitted, ask Firebase to check the email and password
@@ -59,12 +60,20 @@ loginForm.addEventListener("submit", function (event) {
   event.preventDefault();
   loginError.textContent = "";
 
+  // Show that something is happening, and stop double-clicks
+  loginButton.disabled = true;
+  loginButton.textContent = "Logging in...";
+
   signInWithEmailAndPassword(auth, loginEmail.value, loginPassword.value)
     .then(function () {
       loginForm.reset(); // success: clear the boxes
     })
     .catch(function () {
       loginError.textContent = "Wrong email or password. Try again.";
+    })
+    .finally(function () {
+      loginButton.disabled = false;
+      loginButton.textContent = "Log in";
     });
 });
 
@@ -179,6 +188,14 @@ tireForm.addEventListener("submit", function (event) {
     });
 });
 
+// Nicer names for the season values shown on each card
+const seasonNames = {
+  summer: "Summer",
+  winter: "Winter",
+  "all-season": "All Season",
+  "farm-implement": "Farm Implement",
+};
+
 function displayTires(list) {
   tireList.innerHTML = "";
 
@@ -193,9 +210,20 @@ function displayTires(list) {
       warning.classList.add("low-stock-label");
       tireItem.appendChild(warning);
     }
+    // Card layout: bold brand name on top, details listed underneath
     const tireInfo = document.createElement("span");
     tireInfo.classList.add("tire-info");
-    tireInfo.textContent = `${tire.brand} - ${tire.size} - ${tire.quantity} - $${tire.price.toFixed(2)} - ${tire.season}`;
+
+    const brandName = document.createElement("span");
+    brandName.classList.add("tire-brand");
+    brandName.textContent = tire.brand;
+
+    const details = document.createElement("span");
+    details.classList.add("tire-details");
+    details.textContent = `Size ${tire.size} · Qty ${tire.quantity} · $${tire.price.toFixed(2)} · ${seasonNames[tire.season] || tire.season}`;
+
+    tireInfo.appendChild(brandName);
+    tireInfo.appendChild(details);
     tireItem.appendChild(tireInfo);
     const editButton = document.createElement("button");
     editButton.textContent = "Edit";
@@ -272,6 +300,97 @@ function showFilteredTires() {
 
   displayTires(results);
 }
+
+// ---------- Export / import backup ----------
+const exportButton = document.getElementById("export-button");
+const importButton = document.getElementById("import-button");
+const importFile = document.getElementById("import-file");
+
+// Export: download every tire in this account as a .json file
+exportButton.addEventListener("click", function () {
+  // Leave out the database id; it isn't needed to restore the tire
+  const backup = tires.map(function (tire) {
+    return {
+      brand: tire.brand,
+      size: tire.size,
+      quantity: tire.quantity,
+      price: tire.price,
+      season: tire.season,
+    };
+  });
+
+  // Turn the list into a file and "click" a hidden download link
+  const file = new Blob([JSON.stringify(backup, null, 2)], {
+    type: "application/json",
+  });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `tire-inventory-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+// Import: the button opens the hidden file picker
+importButton.addEventListener("click", function () {
+  importFile.click();
+});
+
+// Checks that one item from a backup file looks like a real tire
+function isValidTire(tire) {
+  return (
+    tire !== null &&
+    typeof tire === "object" &&
+    typeof tire.brand === "string" && tire.brand.trim() !== "" &&
+    typeof tire.size === "string" && tire.size.trim() !== "" &&
+    Number.isInteger(tire.quantity) && tire.quantity >= 0 &&
+    typeof tire.price === "number" && tire.price >= 0 &&
+    seasonNames.hasOwnProperty(tire.season)
+  );
+}
+
+// When a file is picked: read it, check it, then add the tires to the database
+importFile.addEventListener("change", function () {
+  const pickedFile = importFile.files[0];
+  importFile.value = ""; // reset so the same file can be picked again later
+  if (!pickedFile) {
+    return;
+  }
+
+  pickedFile.text().then(function (text) {
+    let backup;
+    try {
+      backup = JSON.parse(text);
+    } catch (error) {
+      alert("That file isn't a tire backup.");
+      return;
+    }
+
+    if (!Array.isArray(backup) || !backup.every(isValidTire)) {
+      alert("That file isn't a tire backup, or some tires in it are missing information.");
+      return;
+    }
+
+    // Importing ADDS tires; it doesn't replace what's already there
+    if (!confirm(`Add ${backup.length} tires from this backup to your inventory?`)) {
+      return;
+    }
+
+    const uploads = backup.map(function (tire) {
+      return addDoc(tiresCollection, {
+        brand: tire.brand,
+        size: tire.size,
+        quantity: tire.quantity,
+        price: tire.price,
+        season: tire.season,
+      });
+    });
+
+    Promise.all(uploads).catch(function (error) {
+      console.error("Could not import tires:", error);
+      alert("Some tires could not be imported. Try again.");
+    });
+  });
+});
 
 searchInput.addEventListener("input", showFilteredTires);
 tireFilter.addEventListener("change", showFilteredTires);
