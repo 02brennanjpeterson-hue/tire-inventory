@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Tire -->
+  <circle cx="32" cy="32" r="30" fill="#1F2937" />
+  <!-- Tread marks around the edge -->
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#4B5563" stroke-width="4" stroke-dasharray="4 4" />
+  <!-- Wheel rim -->
+  <circle cx="32" cy="32" r="16" fill="#D1D5DB" />
+  <!-- Center hub -->
+  <circle cx="32" cy="32" r="6" fill="#2563EB" />
+</svg>

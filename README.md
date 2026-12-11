@@ -52,6 +52,7 @@ No installation needed, but the page has to be served by a local web server (the
 tire-inventory/
 ├── index.html   → page layout, add form, and search bar
 ├── style.css    → all styling and colors
+├── favicon.svg  → the tire icon shown in the browser tab
 └── script.js    → app logic: login, add, edit, delete, search, database, backups
 ```
 
