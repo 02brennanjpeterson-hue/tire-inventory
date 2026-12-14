@@ -334,3 +334,44 @@ button:hover {
   justify-content: space-between;
   align-items: center;
 }
+
+/* ------------------------------------------------------------
+   10. SMALLER SCREENS
+   These come last so they override the rules above.
+   ------------------------------------------------------------ */
+
+/* Tablets and phones */
+@media (max-width: 768px) {
+  body {
+    margin: 20px auto;
+  }
+
+  #login-section {
+    min-height: calc(100vh - 40px); /* matches the smaller body margin */
+  }
+
+  #toolbar,
+  #tire-list .tire-card {
+    flex-wrap: wrap;      /* buttons drop to a new line instead of overflowing */
+    gap: 8px;
+  }
+}
+
+/* Phones */
+@media (max-width: 480px) {
+  input,
+  select {
+    font-size: 16px;      /* stops iPhones zooming in when you tap a box */
+  }
+
+  #tire-search,
+  #tire-finder,
+  #search-button {
+    width: 100%;          /* stack the search controls */
+    margin: 0 0 8px;
+  }
+
+  #tire-list .tire-info {
+    width: 100%;          /* tire info on top, buttons underneath */
+  }
+}
